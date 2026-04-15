@@ -1,0 +1,1822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCFHS Nursing Simulator | Fundamental Nursing | Level 4</title>
+    <style>
+        :root {
+            --primary: #1a2a6c;
+            --secondary: #b21f1f;
+            --accent: #fdbb2d;
+            --bg: #f8f9fa;
+            --text: #333;
+            --success: #28a745;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            color: var(--text);
+        }
+
+        .screen { display: none; padding: 20px; max-width: 900px; margin: auto; }
+        .active { display: block; }
+
+        .welcome-card, .result-card {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-top: 50px;
+        }
+
+        input[type="text"] {
+            padding: 12px;
+            width: 80%;
+            margin: 20px 0;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        .exam-header {
+            background: var(--primary);
+            color: white;
+            padding: 15px 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-radius: 0 0 10px 10px;
+        }
+
+        .quiz-card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin-top: 20px;
+        }
+
+        .vignette {
+            font-size: 1.15rem;
+            font-weight: 600;
+            line-height: 1.6;
+            margin-bottom: 25px;
+            border-left: 5px solid var(--secondary);
+            padding-left: 15px;
+        }
+
+        .options-grid { display: grid; gap: 12px; }
+
+        .opt {
+            padding: 15px;
+            border: 2px solid #eee;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+            background: #fff;
+            font-weight: 500;
+            text-align: left;
+        }
+
+        .opt:hover { background: #f0f4ff; border-color: var(--primary); }
+        .opt.selected { background: var(--primary); color: white; border-color: var(--primary); }
+
+        #rationale-area {
+            margin-top: 20px;
+            padding: 20px;
+            background: #e7f3ff;
+            border-left: 5px solid var(--primary);
+            border-radius: 8px;
+            display: none;
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            transition: 0.3s;
+        }
+
+        .btn-start { background: var(--primary); color: white; }
+        .btn-next { background: var(--success); color: white; }
+        .btn-rationale { background: var(--accent); color: #333; }
+        .btn:disabled { background: #ccc; cursor: not-allowed; }
+
+        .score-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            margin: 20px auto;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="welcome-screen" class="screen active">
+        <div class="welcome-card">
+            <h1>SCFHS NURSING MOCK V3</h1>
+            <p>High-Level Clinical Vignettes | Fundamental Nursing  (Level 4 Difficulty)</p>
+            <input type="text" id="candidate-name" placeholder="Enter Full Name">
+            <br>
+            <button class="btn btn-start" onclick="startExam()">Start Examination</button>
+        </div>
+    </div>
+
+    <div id="exam-screen" class="screen">
+        <div class="exam-header">
+            <div id="display-name">Candidate</div>
+            <div id="progress-text">Q 1/120</div>
+            <div id="timer-text">00:00</div>
+        </div>
+
+        <div class="quiz-card">
+            <div id="vignette" class="vignette">Loading question...</div>
+            <div id="options" class="options-grid"></div>
+
+            <div id="rationale-area"></div>
+
+            <div style="margin-top: 30px; display: flex; gap: 10px;">
+                <button class="btn btn-rationale" id="rat-btn" onclick="showRationale()" disabled>Show Rationale</button>
+                <button class="btn btn-next" id="next-btn" onclick="nextQuestion()" disabled>Next Question</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="result-screen" class="screen">
+        <div class="result-card">
+            <h2>Results Summary</h2>
+            <div id="score-display" class="score-circle">0%</div>
+            <p id="feedback-text"></p>
+            <button class="btn btn-start" onclick="location.reload()">Restart</button>
+        </div>
+    </div>
+
+<script>
+    // DATA SOURCE (Replace/Add your 1-120 items here)
+    const rawQuestions = [
+   {
+            id: 1,
+            v: "A nurse is performing a physical assessment on a patient. Which technique should the nurse use first when assessing the abdomen?",
+            a: "Percussion.",
+            b: "Inspection.",
+            c: "Palpation.",
+            d: "Auscultation.",
+            k: "B",
+            str: "STR: Auscultation (D) so that bowel sounds are not disturbed.",
+            scfhs: "SCFHS: (B) 'Assessment'. For the abdomen, the sequence is Inspection, Auscultation, Percussion, and Palpation. Inspection is always the first step in any physical assessment.",
+        },
+        {
+            id: 2,
+            v: "A nurse is preparing to change a sterile dressing. Which action by the nurse would contaminate the sterile field?",
+            a: "Opening the sterile pack away from the body.",
+            b: "Reaching across the sterile field to pick up a gauze pad.",
+            c: "Keeping the sterile gloved hands above the waist level.",
+            d: "Dropping sterile items into the center of the sterile field.",
+            k: "B",
+            str: "STR: Keeping hands above the waist (C) as it is difficult to maintain.",
+            scfhs: "SCFHS: (B) 'Infection Control'. Reaching across a sterile field (B) contaminates it because micro-organisms from the nurse's clothing or skin can fall onto the field.",
+        },
+        {
+            id: 3,
+            v: "A patient has a high fever and the nurse is ordered to perform a 'Tepid Sponge Bath.' What is the primary purpose of this intervention?",
+            a: "To clean the patient's skin.",
+            b: "To reduce the body temperature through evaporation.",
+            c: "To improve the patient's peripheral circulation.",
+            d: "To stimulate the patient's appetite.",
+            k: "B",
+            str: "STR: Improve circulation (C) through the warmth of the water.",
+            scfhs: "SCFHS: (B) 'Safety'. Tepid sponging uses evaporation and conduction to lower body temperature in patients with hyperpyrexia.",
+        },
+        {
+            id: 4,
+            v: "The nurse is measuring the blood pressure of an obese patient using a cuff that is too small. What impact will this have on the reading?",
+            a: "The reading will be falsely low.",
+            b: "The reading will be falsely high.",
+            c: "The reading will be unaffected.",
+            d: "The reading will be difficult to hear.",
+            k: "B",
+            str: "STR: The reading will be falsely low (A) because the cuff covers less area.",
+            scfhs: "SCFHS: (B) 'Assessment'. Using a blood pressure cuff that is too small for the patient's arm circumference will result in a falsely elevated (high) reading.",
+        },
+        {
+            id: 5,
+            v: "A nurse is caring for a patient on 'Droplet Precautions.' Which personal protective equipment (PPE) is mandatory when entering the room?",
+            a: "N95 Respirator mask.",
+            b: "Surgical mask.",
+            c: "Gown and gloves only.",
+            d: "Full face shield and goggles.",
+            k: "B",
+            str: "STR: N95 Respirator mask (A) for all airborne and droplet cases.",
+            scfhs: "SCFHS: (B) 'Infection Control'. Droplet precautions require a standard surgical mask (B). N95 masks (A) are reserved for Airborne precautions (e.g., TB, Measles).",
+        },
+        {
+            id: 6,
+            v: "During the assessment of a patient's radial pulse, the nurse notes that the pulse is irregular. What is the nurse's next action?",
+            a: "Document the finding and check again in 4 hours.",
+            b: "Count the apical pulse for one full minute.",
+            c: "Report the finding to the physician immediately.",
+            d: "Use a Doppler to find the pulse.",
+            k: "B",
+            str: "STR: Report to the physician (C) as it is an emergency.",
+            scfhs: "SCFHS: (B) 'Assessment'. If a peripheral pulse is irregular, the nurse must assess the apical pulse for 60 seconds (B) to obtain the most accurate heart rate and rhythm.",
+        },
+        {
+            id: 7,
+            v: "A patient is at high risk for pressure ulcers. Which nursing intervention is most effective in prevention?",
+            a: "Massaging bony prominences every 2 hours.",
+            b: "Repositioning the patient at least every 2 hours.",
+            c: "Keeping the head of the bed elevated at 90 degrees.",
+            d: "Applying thick lotion to the patient's back.",
+            k: "B",
+            str: "STR: Massaging bony prominences (A) to increase blood flow.",
+            scfhs: "SCFHS: (B) 'Safety'. Frequent repositioning (B) relieves pressure on tissues. Massaging bony prominences (A) is contraindicated as it can cause deep tissue damage.",
+        },
+        {
+            id: 8,
+            v: "A nurse is inserting a nasogastric (NG) tube. How should the nurse determine the correct length of the tube to be inserted?",
+            a: "Measure from the tip of the nose to the umbilicus.",
+            b: "Measure from the tip of the nose to the earlobe, then to the xiphoid process.",
+            c: "Measure from the mouth to the stomach.",
+            d: "Measure from the forehead to the sternum.",
+            k: "B",
+            str: "STR: From the tip of the nose to the umbilicus (A).",
+            scfhs: "SCFHS: (B) 'Safe Action'. The NEX measurement (Nose-Earlobe-Xiphoid) is the standard method for estimating the length of an NG tube for an adult.",
+        },
+        {
+            id: 9,
+            v: "A nurse is caring for an elderly patient who is at risk for falls. According to the Saudi National Patient Safety Goals (NPSG), what is the priority?",
+            a: "Keep all four side rails up at all times.",
+            b: "Conduct a formal fall risk assessment upon admission and whenever the patient's condition changes.",
+            c: "Sedate the patient at night to keep them in bed.",
+            d: "Place the patient's bed in the highest position.",
+            k: "B",
+            str: "STR: Keep all four side rails up (A) to keep the patient safe.",
+            scfhs: "SCFHS: (B) 'NPSG'. Risk assessment is a cornerstone of patient safety. Four side rails up (A) can be considered a restraint and may actually increase the risk of injury.",
+        },
+        {
+            id: 10,
+            v: "Which vital sign should the nurse assess first in a patient who has just undergone a major surgery?",
+            a: "Temperature.",
+            b: "Airway and Breathing (Oxygen Saturation/Respiration).",
+            c: "Blood pressure.",
+            d: "Pain level.",
+            k: "B",
+            str: "STR: Pain level (D) as it is the 5th vital sign.",
+            scfhs: "SCFHS: (B) 'Priority'. Using the ABC (Airway, Breathing, Circulation) framework, respiratory assessment (B) is the priority in the immediate post-operative period.",
+        },
+        {
+            id: 11,
+            v: "A nurse is performing hand hygiene. What is the most important factor in destroying microorganisms?",
+            a: "The type of soap used.",
+            b: "The friction created by rubbing the hands together.",
+            c: "The temperature of the water.",
+            d: "The length of time spent drying the hands.",
+            k: "B",
+            str: "STR: The type of soap used (A).",
+            scfhs: "SCFHS: (B) 'Infection Control'. Mechanical friction (B) is the most significant factor in removing transient microorganisms from the skin during handwashing.",
+        },
+        {
+            id: 12,
+            v: "A patient is receiving an intravenous (IV) infusion and the site is swollen, cool to the touch, and painful. The nurse suspects:",
+            a: "Phlebitis.",
+            b: "Infiltration.",
+            c: "Infection.",
+            d: "Air embolism.",
+            k: "B",
+            str: "STR: Phlebitis (A) because it is painful.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Infiltration (B) is characterized by coolness and pallor. Phlebitis (A) is characterized by heat, redness, and a palpable cord.",
+        },
+        {
+            id: 13,
+            v: "Which position is most appropriate for a patient with severe respiratory distress (dyspnea)?",
+            a: "Supine.",
+            b: "High-Fowler's.",
+            c: "Trendelenburg.",
+            d: "Prone.",
+            k: "B",
+            str: "STR: Supine (A) to let the patient rest.",
+            scfhs: "SCFHS: (B) 'Safe Action'. High-Fowler's (B) allows for maximum chest expansion and lung excursion, which eases the work of breathing.",
+        },
+        {
+            id: 14,
+            v: "A nurse is caring for a patient with a Foley catheter. To prevent a Catheter-Associated Urinary Tract Infection (CAUTI), the nurse should:",
+            a: "Clean the urinary meatus with alcohol every 4 hours.",
+            b: "Keep the drainage bag below the level of the bladder.",
+            c: "Disconnect the catheter from the bag once a day to rinse it.",
+            d: "Change the catheter every 48 hours.",
+            k: "B",
+            str: "STR: Clean with alcohol (A) to kill bacteria.",
+            scfhs: "SCFHS: (B) 'Infection Control'. Keeping the drainage bag below the bladder (B) prevents the backflow (reflux) of contaminated urine into the bladder.",
+        },
+        {
+            id: 15,
+            v: "What is the correct sequence for removing Personal Protective Equipment (PPE) after caring for a patient in isolation?",
+            a: "Mask, Goggles, Gown, Gloves.",
+            b: "Gloves, Goggles, Gown, Mask.",
+            c: "Gown, Mask, Gloves, Goggles.",
+            d: "Mask, Gloves, Goggles, Gown.",
+            k: "B",
+            str: "STR: Mask first (A) because the face is most important.",
+            scfhs: "SCFHS: (B) 'Infection Control'. Gloves (B) are removed first because they are the most contaminated, followed by eye protection and the gown. The mask is removed last outside the room.",
+        },
+        {
+            id: 16,
+            v: "A nurse is helping a patient move from the bed to a chair. Which body mechanics principle should the nurse apply?",
+            a: "Bend at the waist to use back muscles.",
+            b: "Keep the feet close together for stability.",
+            c: "Keep the center of gravity low by bending at the knees.",
+            d: "Twist the torso while lifting.",
+            k: "C",
+            str: "STR: Bend at the waist (A) to gain leverage.",
+            scfhs: "SCFHS: (C) 'Safety'. To prevent back injury, nurses should widen their base of support and use the large muscles of the legs (C) rather than the back.",
+        },
+        {
+            id: 17,
+            v: "When administering a cleansing enema, the nurse should position the patient in:",
+            a: "Lithotomy position.",
+            b: "Left Sims' position.",
+            c: "Orthopneic position.",
+            d: "Right lateral position.",
+            k: "B",
+            str: "STR: Right lateral (D) because the liver is on the right.",
+            scfhs: "SCFHS: (B) 'Safe Action'. The Left Sims' position (B) allows the enema solution to flow by gravity into the sigmoid colon and descending colon.",
+        },
+        {
+            id: 18,
+            v: "A nurse is about to give a liquid medication to a patient. How should the nurse measure the dose in a medication cup?",
+            a: "At the level of the highest point of the liquid.",
+            b: "At the level of the lowest point of the meniscus.",
+            c: "By filling the cup to the brim.",
+            d: "By tilting the cup to see the lines better.",
+            k: "B",
+            str: "STR: At the highest point (A) to ensure a full dose.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Liquid medications should be measured at eye level, reading the bottom of the meniscus (the curve of the liquid).",
+        },
+        {
+            id: 19,
+            v: "A nurse is providing oral care for an unconscious patient. What is the priority nursing intervention to prevent complications?",
+            a: "Use a very soft toothbrush.",
+            b: "Position the patient in a side-lying (lateral) position.",
+            c: "Use a lot of water to rinse the mouth thoroughly.",
+            d: "Clean the tongue with a gauze pad.",
+            k: "B",
+            str: "STR: Use a lot of water (C) to clean deeply.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Positioning the unconscious patient on their side (B) prevents aspiration of fluids into the lungs during oral care.",
+        },
+        {
+            id: 20,
+            v: "A nurse finds a patient's radial pulse to be 'thready and weak.' In documentation, how should the nurse grade this pulse?",
+            a: "0",
+            b: "+1",
+            c: "+2",
+            d: "+3",
+            k: "B",
+            str: "STR: +3 because the nurse can feel it.",
+            scfhs: "SCFHS: (B) 'Assessment'. Pulse grading: 0 is absent, +1 is thready/weak, +2 is normal, and +3 or +4 is bounding.",
+        },
+      {
+            id: 1,
+            v: "A nurse is performing a physical assessment on a patient. Which technique should the nurse use first when assessing the abdomen?",
+            a: "Percussion.",
+            b: "Inspection.",
+            c: "Palpation.",
+            d: "Auscultation.",
+            k: "B",
+            str: "STR: Auscultation (D) so that bowel sounds are not disturbed.",
+            scfhs: "SCFHS: (B) 'Assessment'. For the abdomen, the sequence is Inspection, Auscultation, Percussion, and Palpation. Inspection is always the first step in any physical assessment.",
+        },
+        {
+            id: 2,
+            v: "A nurse is preparing to change a sterile dressing. Which action by the nurse would contaminate the sterile field?",
+            a: "Opening the sterile pack away from the body.",
+            b: "Reaching across the sterile field to pick up a gauze pad.",
+            c: "Keeping the sterile gloved hands above the waist level.",
+            d: "Dropping sterile items into the center of the sterile field.",
+            k: "B",
+            str: "STR: Keeping hands above the waist (C) as it is difficult to maintain.",
+            scfhs: "SCFHS: (B) 'Infection Control'. Reaching across a sterile field (B) contaminates it because micro-organisms from the nurse's clothing or skin can fall onto the field.",
+        },
+        {
+            id: 3,
+            v: "A patient has a high fever and the nurse is ordered to perform a 'Tepid Sponge Bath.' What is the primary purpose of this intervention?",
+            a: "To clean the patient's skin.",
+            b: "To reduce the body temperature through evaporation.",
+            c: "To improve the patient's peripheral circulation.",
+            d: "To stimulate the patient's appetite.",
+            k: "B",
+            str: "STR: Improve circulation (C) through the warmth of the water.",
+            scfhs: "SCFHS: (B) 'Safety'. Tepid sponging uses evaporation and conduction to lower body temperature in patients with hyperpyrexia.",
+        },
+        {
+            id: 4,
+            v: "The nurse is measuring the blood pressure of an obese patient using a cuff that is too small. What impact will this have on the reading?",
+            a: "The reading will be falsely low.",
+            b: "The reading will be falsely high.",
+            c: "The reading will be unaffected.",
+            d: "The reading will be difficult to hear.",
+            k: "B",
+            str: "STR: The reading will be falsely low (A) because the cuff covers less area.",
+            scfhs: "SCFHS: (B) 'Assessment'. Using a blood pressure cuff that is too small for the patient's arm circumference will result in a falsely elevated (high) reading.",
+        },
+        {
+            id: 5,
+            v: "A nurse is caring for a patient on 'Droplet Precautions.' Which personal protective equipment (PPE) is mandatory when entering the room?",
+            a: "N95 Respirator mask.",
+            b: "Surgical mask.",
+            c: "Gown and gloves only.",
+            d: "Full face shield and goggles.",
+            k: "B",
+            str: "STR: N95 Respirator mask (A) for all airborne and droplet cases.",
+            scfhs: "SCFHS: (B) 'Infection Control'. Droplet precautions require a standard surgical mask (B). N95 masks (A) are reserved for Airborne precautions (e.g., TB, Measles).",
+        },
+        {
+            id: 6,
+            v: "During the assessment of a patient's radial pulse, the nurse notes that the pulse is irregular. What is the nurse's next action?",
+            a: "Document the finding and check again in 4 hours.",
+            b: "Count the apical pulse for one full minute.",
+            c: "Report the finding to the physician immediately.",
+            d: "Use a Doppler to find the pulse.",
+            k: "B",
+            str: "STR: Report to the physician (C) as it is an emergency.",
+            scfhs: "SCFHS: (B) 'Assessment'. If a peripheral pulse is irregular, the nurse must assess the apical pulse for 60 seconds (B) to obtain the most accurate heart rate and rhythm.",
+        },
+        {
+            id: 7,
+            v: "A patient is at high risk for pressure ulcers. Which nursing intervention is most effective in prevention?",
+            a: "Massaging bony prominences every 2 hours.",
+            b: "Repositioning the patient at least every 2 hours.",
+            c: "Keeping the head of the bed elevated at 90 degrees.",
+            d: "Applying thick lotion to the patient's back.",
+            k: "B",
+            str: "STR: Massaging bony prominences (A) to increase blood flow.",
+            scfhs: "SCFHS: (B) 'Safety'. Frequent repositioning (B) relieves pressure on tissues. Massaging bony prominences (A) is contraindicated as it can cause deep tissue damage.",
+        },
+        {
+            id: 8,
+            v: "A nurse is inserting a nasogastric (NG) tube. How should the nurse determine the correct length of the tube to be inserted?",
+            a: "Measure from the tip of the nose to the umbilicus.",
+            b: "Measure from the tip of the nose to the earlobe, then to the xiphoid process.",
+            c: "Measure from the mouth to the stomach.",
+            d: "Measure from the forehead to the sternum.",
+            k: "B",
+            str: "STR: From the tip of the nose to the umbilicus (A).",
+            scfhs: "SCFHS: (B) 'Safe Action'. The NEX measurement (Nose-Earlobe-Xiphoid) is the standard method for estimating the length of an NG tube for an adult.",
+        },
+        {
+            id: 9,
+            v: "A nurse is caring for an elderly patient who is at risk for falls. According to the Saudi National Patient Safety Goals (NPSG), what is the priority?",
+            a: "Keep all four side rails up at all times.",
+            b: "Conduct a formal fall risk assessment upon admission and whenever the patient's condition changes.",
+            c: "Sedate the patient at night to keep them in bed.",
+            d: "Place the patient's bed in the highest position.",
+            k: "B",
+            str: "STR: Keep all four side rails up (A) to keep the patient safe.",
+            scfhs: "SCFHS: (B) 'NPSG'. Risk assessment is a cornerstone of patient safety. Four side rails up (A) can be considered a restraint and may actually increase the risk of injury.",
+        },
+        {
+            id: 10,
+            v: "Which vital sign should the nurse assess first in a patient who has just undergone a major surgery?",
+            a: "Temperature.",
+            b: "Airway and Breathing (Oxygen Saturation/Respiration).",
+            c: "Blood pressure.",
+            d: "Pain level.",
+            k: "B",
+            str: "STR: Pain level (D) as it is the 5th vital sign.",
+            scfhs: "SCFHS: (B) 'Priority'. Using the ABC (Airway, Breathing, Circulation) framework, respiratory assessment (B) is the priority in the immediate post-operative period.",
+        },
+        {
+            id: 11,
+            v: "A nurse is performing hand hygiene. What is the most important factor in destroying microorganisms?",
+            a: "The type of soap used.",
+            b: "The friction created by rubbing the hands together.",
+            c: "The temperature of the water.",
+            d: "The length of time spent drying the hands.",
+            k: "B",
+            str: "STR: The type of soap used (A).",
+            scfhs: "SCFHS: (B) 'Infection Control'. Mechanical friction (B) is the most significant factor in removing transient microorganisms from the skin during handwashing.",
+        },
+        {
+            id: 12,
+            v: "A patient is receiving an intravenous (IV) infusion and the site is swollen, cool to the touch, and painful. The nurse suspects:",
+            a: "Phlebitis.",
+            b: "Infiltration.",
+            c: "Infection.",
+            d: "Air embolism.",
+            k: "B",
+            str: "STR: Phlebitis (A) because it is painful.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Infiltration (B) is characterized by coolness and pallor. Phlebitis (A) is characterized by heat, redness, and a palpable cord.",
+        },
+        {
+            id: 13,
+            v: "Which position is most appropriate for a patient with severe respiratory distress (dyspnea)?",
+            a: "Supine.",
+            b: "High-Fowler's.",
+            c: "Trendelenburg.",
+            d: "Prone.",
+            k: "B",
+            str: "STR: Supine (A) to let the patient rest.",
+            scfhs: "SCFHS: (B) 'Safe Action'. High-Fowler's (B) allows for maximum chest expansion and lung excursion, which eases the work of breathing.",
+        },
+        {
+            id: 14,
+            v: "A nurse is caring for a patient with a Foley catheter. To prevent a Catheter-Associated Urinary Tract Infection (CAUTI), the nurse should:",
+            a: "Clean the urinary meatus with alcohol every 4 hours.",
+            b: "Keep the drainage bag below the level of the bladder.",
+            c: "Disconnect the catheter from the bag once a day to rinse it.",
+            d: "Change the catheter every 48 hours.",
+            k: "B",
+            str: "STR: Clean with alcohol (A) to kill bacteria.",
+            scfhs: "SCFHS: (B) 'Infection Control'. Keeping the drainage bag below the bladder (B) prevents the backflow (reflux) of contaminated urine into the bladder.",
+        },
+        {
+            id: 15,
+            v: "What is the correct sequence for removing Personal Protective Equipment (PPE) after caring for a patient in isolation?",
+            a: "Mask, Goggles, Gown, Gloves.",
+            b: "Gloves, Goggles, Gown, Mask.",
+            c: "Gown, Mask, Gloves, Goggles.",
+            d: "Mask, Gloves, Goggles, Gown.",
+            k: "B",
+            str: "STR: Mask first (A) because the face is most important.",
+            scfhs: "SCFHS: (B) 'Infection Control'. Gloves (B) are removed first because they are the most contaminated, followed by eye protection and the gown. The mask is removed last outside the room.",
+        },
+        {
+            id: 16,
+            v: "A nurse is helping a patient move from the bed to a chair. Which body mechanics principle should the nurse apply?",
+            a: "Bend at the waist to use back muscles.",
+            b: "Keep the feet close together for stability.",
+            c: "Keep the center of gravity low by bending at the knees.",
+            d: "Twist the torso while lifting.",
+            k: "C",
+            str: "STR: Bend at the waist (A) to gain leverage.",
+            scfhs: "SCFHS: (C) 'Safety'. To prevent back injury, nurses should widen their base of support and use the large muscles of the legs (C) rather than the back.",
+        },
+        {
+            id: 17,
+            v: "When administering a cleansing enema, the nurse should position the patient in:",
+            a: "Lithotomy position.",
+            b: "Left Sims' position.",
+            c: "Orthopneic position.",
+            d: "Right lateral position.",
+            k: "B",
+            str: "STR: Right lateral (D) because the liver is on the right.",
+            scfhs: "SCFHS: (B) 'Safe Action'. The Left Sims' position (B) allows the enema solution to flow by gravity into the sigmoid colon and descending colon.",
+        },
+        {
+            id: 18,
+            v: "A nurse is about to give a liquid medication to a patient. How should the nurse measure the dose in a medication cup?",
+            a: "At the level of the highest point of the liquid.",
+            b: "At the level of the lowest point of the meniscus.",
+            c: "By filling the cup to the brim.",
+            d: "By tilting the cup to see the lines better.",
+            k: "B",
+            str: "STR: At the highest point (A) to ensure a full dose.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Liquid medications should be measured at eye level, reading the bottom of the meniscus (the curve of the liquid).",
+        },
+        {
+            id: 19,
+            v: "A nurse is providing oral care for an unconscious patient. What is the priority nursing intervention to prevent complications?",
+            a: "Use a very soft toothbrush.",
+            b: "Position the patient in a side-lying (lateral) position.",
+            c: "Use a lot of water to rinse the mouth thoroughly.",
+            d: "Clean the tongue with a gauze pad.",
+            k: "B",
+            str: "STR: Use a lot of water (C) to clean deeply.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Positioning the unconscious patient on their side (B) prevents aspiration of fluids into the lungs during oral care.",
+        },
+        {
+            id: 20,
+            v: "A nurse finds a patient's radial pulse to be 'thready and weak.' In documentation, how should the nurse grade this pulse?",
+            a: "0",
+            b: "+1",
+            c: "+2",
+            d: "+3",
+            k: "B",
+            str: "STR: +3 because the nurse can feel it.",
+            scfhs: "SCFHS: (B) 'Assessment'. Pulse grading: 0 is absent, +1 is thready/weak, +2 is normal, and +3 or +4 is bounding.",
+        },
+      {
+            id: 21,
+            v: "A patient has an order for 'Clear Liquid Diet.' Which of the following items can the nurse safely provide?",
+            a: "Orange juice with pulp.",
+            b: "Apple juice, chicken broth, and gelatin.",
+            c: "Milkshake and cream of mushroom soup.",
+            d: "Pureed carrots and vanilla pudding.",
+            k: "B",
+            str: "STR: Milkshake (C) because it is a liquid.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Clear liquids are those that are transparent at room temperature. Milk and pulp-based juices (A, C) are part of a full liquid diet, not clear liquid."
+        },
+        {
+            id: 22,
+            v: "A nurse is assessing a patient with a surgical wound. The nurse notes thick, yellow-green drainage. How should this be documented?",
+            a: "Serous drainage.",
+            b: "Purulent drainage.",
+            c: "Sanguineous drainage.",
+            d: "Serosanguineous drainage.",
+            k: "B",
+            str: "STR: Serous (A) because it is a common wound fluid.",
+            scfhs: "SCFHS: (B) 'Assessment'. Purulent drainage is thick and consists of WBCs, dead tissue, and bacteria; it is often yellow, green, or brown and indicates infection."
+        },
+        {
+            id: 23,
+            v: "A patient is receiving oxygen via a nasal cannula at 3 L/min. What is the estimated fraction of inspired oxygen (FiO2) the patient is receiving?",
+            a: "24%.",
+            b: "32%.",
+            c: "40%.",
+            d: "100%.",
+            k: "B",
+            str: "STR: 24% (A) because the flow rate is low.",
+            scfhs: "SCFHS: (B) 'Oxygenation'. For a nasal cannula, FiO2 increases by roughly 4% for every 1 L/min of oxygen. (Room air 21% + [3L x 4] = 33%, approximately 32%)."
+        },
+        {
+            id: 24,
+            v: "A nurse is caring for a patient with hypokalemia. Which food should the nurse encourage the patient to eat?",
+            a: "White bread and rice.",
+            b: "Bananas, potatoes, and spinach.",
+            c: "Apples and blueberries.",
+            d: "Chicken breast and eggs.",
+            k: "B",
+            str: "STR: White bread (A) to provide energy for recovery.",
+            scfhs: "SCFHS: (B) 'Nutrition'. Bananas, potatoes, and dark leafy greens are high in potassium (K+), which is necessary to correct hypokalemia."
+        },
+        {
+            id: 25,
+            v: "Which is the most reliable method to confirm the initial placement of a nasogastric (NG) tube?",
+            a: "Auscultating air bolus in the epigastric area.",
+            b: "Chest X-ray.",
+            c: "Checking the pH of the aspirated gastric contents.",
+            d: "Observing the patient for coughing or cyanosis.",
+            k: "B",
+            str: "STR: Auscultating air bolus (A) because it provides immediate sound.",
+            scfhs: "SCFHS: (B) 'Safe Action'. While pH testing is used for routine checks, a radiographic study (X-ray) is the 'gold standard' for confirming initial NG tube placement."
+        },
+        {
+            id: 26,
+            v: "A nurse is assessing a patient's respirations and notes they are abnormally deep, regular, and increased in rate. This pattern is known as:",
+            a: "Cheyne-Stokes.",
+            b: "Kussmaul respirations.",
+            c: "Biot's respirations.",
+            d: "Bradypnea.",
+            k: "B",
+            str: "STR: Cheyne-Stokes (A) because it is a common irregular pattern.",
+            scfhs: "SCFHS: (B) 'Assessment'. Kussmaul respirations are deep, rapid breaths often associated with metabolic acidosis (like DKA) as the body tries to blow off CO2."
+        },
+        {
+            id: 27,
+            v: "When performing suctioning on a patient with a tracheostomy, what is the maximum amount of time the nurse should apply suction?",
+            a: "5 seconds.",
+            b: "10 to 15 seconds.",
+            c: "30 seconds.",
+            d: "1 minute.",
+            k: "B",
+            str: "STR: 30 seconds (C) to ensure all secretions are removed.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Suctioning should be limited to 10-15 seconds to prevent hypoxia and vagal stimulation. Always pre-oxygenate the patient."
+        },
+        {
+            id: 28,
+            v: "A nurse is caring for a patient who is immobile. Which complication of immobility affects the cardiovascular system?",
+            a: "Muscle atrophy.",
+            b: "Orthostatic hypotension.",
+            c: "Kidney stones.",
+            d: "Pressure ulcers.",
+            k: "B",
+            str: "STR: Muscle atrophy (A) as the heart is a muscle.",
+            scfhs: "SCFHS: (B) 'Physiology'. Orthostatic hypotension and deep vein thrombosis (DVT) are primary cardiovascular complications resulting from prolonged immobility."
+        },
+        {
+            id: 29,
+            v: "Which laboratory value is most important to monitor in a patient with a large, non-healing pressure ulcer?",
+            a: "Serum Sodium.",
+            b: "Serum Albumin.",
+            c: "Blood Urea Nitrogen (BUN).",
+            d: "Serum Potassium.",
+            k: "B",
+            str: "STR: Serum Sodium (A) to check for dehydration.",
+            scfhs: "SCFHS: (B) 'Nutrition'. Albumin reflects the patient's protein status. Adequate protein is essential for tissue repair and wound healing."
+        },
+        {
+            id: 30,
+            v: "The nurse is providing pin site care for a patient in skeletal traction. Which finding indicates a potential infection?",
+            a: "Clear serous drainage.",
+            b: "Purulent drainage and warmth at the site.",
+            c: "Crusting around the pin site.",
+            d: "Slight redness at the site.",
+            k: "B",
+            str: "STR: Crusting (C) as it traps bacteria under the skin.",
+            scfhs: "SCFHS: (B) 'Assessment'. Purulent (pus) drainage, increased warmth, and foul odor are classic signs of localized infection at a pin site."
+        },
+        {
+            id: 31,
+            v: "A nurse is assessing a patient with fluid volume excess (overload). Which finding is expected?",
+            a: "Flat neck veins.",
+            b: "Distended jugular veins and crackles in the lungs.",
+            c: "Poor skin turgor.",
+            d: "Dry mucous membranes.",
+            k: "B",
+            str: "STR: Poor skin turgor (C) due to skin stretching.",
+            scfhs: "SCFHS: (B) 'Assessment'. Fluid volume excess leads to hypervolemia, which manifests as JVD, edema, hypertension, and lung crackles."
+        },
+        {
+            id: 32,
+            v: "During the first 24 hours after a permanent colostomy is created, what is the expected appearance of the stoma?",
+            a: "Pale and dry.",
+            b: "Beefy red and moist.",
+            c: "Dark purple or black.",
+            d: "Small and recessed.",
+            k: "B",
+            str: "STR: Pale and dry (A) as it begins to heal.",
+            scfhs: "SCFHS: (B) 'Assessment'. A healthy stoma should be beefy red/pink and moist. A dark purple or black stoma (C) indicates ischemia and is a medical emergency."
+        },
+        {
+            id: 33,
+            v: "A nurse is caring for a patient who is experiencing 'Urinary Retention.' Which nursing intervention should be attempted first?",
+            a: "Straight catheterization.",
+            b: "Running water within the patient's hearing.",
+            c: "Inserting an indwelling Foley catheter.",
+            d: "Administering a diuretic.",
+            k: "B",
+            str: "STR: Straight catheterization (A) to empty the bladder immediately.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Non-invasive measures, such as running water or providing privacy, should be tried first before resorting to invasive catheterization."
+        },
+        {
+            id: 34,
+            v: "In the event of a fire in a patient's room, what is the nurse's first action according to the RACE acronym?",
+            a: "Activate the fire alarm.",
+            b: "Rescue the patient from immediate danger.",
+            c: "Confine the fire by closing doors.",
+            d: "Extinguish the fire.",
+            k: "B",
+            str: "STR: Activate the alarm (A) so help arrives faster.",
+            scfhs: "SCFHS: (B) 'Safety'. RACE stands for Rescue, Alarm, Confine, Extinguish. The absolute priority is moving the patient to safety."
+        },
+        {
+            id: 35,
+            v: "A nurse is performing a 24-hour urine collection. The patient accidentally voids into the toilet halfway through the collection. What should the nurse do?",
+            a: "Continue the collection and note the missed void.",
+            b: "Discard all previous urine and restart the 24-hour collection.",
+            c: "Estimate the volume of the missed void.",
+            d: "Call the lab to see if the current samples are enough.",
+            k: "B",
+            str: "STR: Continue the collection (A) to avoid wasting time.",
+            scfhs: "SCFHS: (B) 'Safe Action'. If any urine is discarded or missed during a 24-hour collection, the results will be inaccurate. The test must be restarted."
+        },
+        {
+            id: 36,
+            v: "A patient has a Prescription for 'Warfarin.' Which laboratory test is used to monitor the effectiveness of this medication?",
+            a: "Activated Partial Thromboplastin Time (aPTT).",
+            b: "Prothrombin Time (PT) and International Normalized Ratio (INR).",
+            c: "White Blood Cell (WBC) count.",
+            d: "Serum Creatinine.",
+            k: "B",
+            str: "STR: aPTT (A) because it measures clotting speed.",
+            scfhs: "SCFHS: (B) 'Pharmacology'. PT/INR is used for Warfarin. aPTT (A) is used to monitor Heparin therapy."
+        },
+        {
+            id: 37,
+            v: "A nurse is preparing to administer an intramuscular (IM) injection to an infant. Which site is the most appropriate?",
+            a: "Dorsogluteal.",
+            b: "Vastus lateralis.",
+            c: "Deltoid.",
+            d: "Ventrogluteal.",
+            k: "B",
+            str: "STR: Deltoid (C) because it is easily accessible.",
+            scfhs: "SCFHS: (B) 'Safe Action'. The vastus lateralis (thigh) is the preferred IM site for infants because it is the most developed muscle at that age."
+        },
+        {
+            id: 38,
+            v: "A nurse is documenting the 'P' in the PQRST method of pain assessment. What does 'P' stand for?",
+            a: "Pain level.",
+            b: "Provocation/Palliation (What makes it better or worse?).",
+            c: "Position of the pain.",
+            d: "Pulse rate during pain.",
+            k: "B",
+            str: "STR: Position (C) to know where it hurts.",
+            scfhs: "SCFHS: (B) 'Assessment'. P stands for Provocation (what caused it) or Palliation (what relieves it). Q is Quality, R is Region/Radiation, S is Severity, T is Timing."
+        },
+        {
+            id: 39,
+            v: "A nurse is caring for a patient with a Suspected Blood Transfusion Reaction. What is the nurse's first priority?",
+            a: "Notify the physician.",
+            b: "Stop the transfusion immediately.",
+            c: "Send the blood bag to the lab.",
+            d: "Slow down the rate of the infusion.",
+            k: "B",
+            str: "STR: Notify the physician (A) to get medical orders.",
+            scfhs: "SCFHS: (B) 'Safe Action'. At the first sign of a reaction, the nurse must stop the infusion (B) to prevent further exposure to the allergen/antigen."
+        },
+        {
+            id: 40,
+            v: "Which position is best for a patient receiving a tube feeding via a Gastrostomy Tube (G-tube) to prevent aspiration?",
+            a: "Supine.",
+            b: "Semi-Fowler's (30-45 degrees).",
+            c: "Left Sims.",
+            d: "Trendelenburg.",
+            k: "B",
+            str: "STR: Supine (A) for patient comfort.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Keeping the head of the bed elevated during and for 30-60 minutes after feeding uses gravity to keep formula in the stomach."
+        },
+        {
+            id: 41,
+            v: "A nurse is caring for a patient with a 'Stage 2' pressure ulcer. How is this stage characterized?",
+            a: "Non-blanchable erythema of intact skin.",
+            b: "Partial-thickness skin loss involving the epidermis or dermis.",
+            c: "Full-thickness skin loss with visible subcutaneous fat.",
+            d: "Full-thickness skin loss with exposed bone or muscle.",
+            k: "B",
+            str: "STR: Non-blanchable erythema (A) as it is the first stage.",
+            scfhs: "SCFHS: (B) 'Assessment'. Stage 2 involves a break in the skin (blister or shallow ulcer). Stage 1 is intact skin (A), Stage 3 involves fat (C), and Stage 4 involves muscle/bone (D)."
+        },
+        {
+            id: 42,
+            v: "What is the primary reason for 'Z-track' technique during an IM injection?",
+            a: "To make the injection less painful.",
+            b: "To prevent the medication from leaking into the subcutaneous tissue.",
+            c: "To ensure the needle reaches the bone.",
+            d: "To avoid hitting a blood vessel.",
+            k: "B",
+            str: "STR: Make it less painful (A).",
+            scfhs: "SCFHS: (B) 'Safe Action'. Z-track seals the medication in the muscle and prevents skin staining or irritation from medications like iron."
+        },
+        {
+            id: 43,
+            v: "A nurse is assessing a patient's apical pulse. Where should the stethoscope be placed?",
+            a: "Second intercostal space, right sternal border.",
+            b: "Fifth intercostal space, left midclavicular line.",
+            c: "Second intercostal space, left sternal border.",
+            d: "Fourth intercostal space, left sternal border.",
+            k: "B",
+            str: "STR: Second intercostal space (A) near the base of the heart.",
+            scfhs: "SCFHS: (B) 'Assessment'. The apex of the heart is located at the 5th ICS, MCL (B), also known as the mitral area."
+        },
+        {
+            id: 44,
+            v: "A patient has a serum sodium level of 125 mEq/L. Which condition does the nurse suspect?",
+            a: "Hypernatremia.",
+            b: "Hyponatremia.",
+            c: "Hyperkalemia.",
+            d: "Hypocalcemia.",
+            k: "B",
+            str: "STR: Hypernatremia (A) because it is a sodium issue.",
+            scfhs: "SCFHS: (B) 'Physiology'. Normal sodium is 135-145 mEq/L. 125 mEq/L (B) indicates hyponatremia."
+        },
+        {
+            id: 45,
+            v: "Which oxygen delivery device provides the most precise concentration of oxygen?",
+            a: "Nasal cannula.",
+            b: "Venturi mask.",
+            c: "Simple face mask.",
+            d: "Partial rebreather mask.",
+            k: "B",
+            str: "STR: Nasal cannula (A) because it is the most common.",
+            scfhs: "SCFHS: (B) 'Oxygenation'. The Venturi mask is designed to deliver a specific, precise FiO2 regardless of the patient's respiratory rate or depth."
+        },
+        {
+            id: 46,
+            v: "A nurse is caring for a patient with a 'Penrose Drain.' How does this drain function?",
+            a: "By active suction using a bulb.",
+            b: "By gravity and capillary action through an open system.",
+            c: "By being connected to a wall suction unit.",
+            d: "By using a spring-loaded canister.",
+            k: "B",
+            str: "STR: Active suction (A) like a JP drain.",
+            scfhs: "SCFHS: (B) 'Safe Action'. A Penrose drain is an open, passive drainage system that relies on gravity and capillary action."
+        },
+        {
+            id: 47,
+            v: "A nurse is assessing a patient for 'Chvostek's sign.' A positive result (facial twitching) indicates which electrolyte imbalance?",
+            a: "Hypokalemia.",
+            b: "Hypocalcemia.",
+            c: "Hypermagnesemia.",
+            d: "Hyponatremia.",
+            k: "B",
+            str: "STR: Hypokalemia (A) because it affects muscles.",
+            scfhs: "SCFHS: (B) 'Assessment'. Chvostek's sign and Trousseau's sign (carpal spasm) are classic indicators of hypocalcemia (low calcium)."
+        },
+        {
+            id: 48,
+            v: "A nurse is preparing to perform a sterile procedure. Which part of the sterile drape is considered unsterile?",
+            a: "The center of the drape.",
+            b: "The 1-inch (2.5 cm) border around the edge.",
+            c: "The top surface of the drape.",
+            d: "Any part that is white in color.",
+            k: "B",
+            str: "STR: The top surface (C) if it touches the table.",
+            scfhs: "SCFHS: (B) 'Infection Control'. The outer 1-inch border of a sterile field is considered contaminated and may be touched with clean hands to position the drape."
+        },
+        {
+            id: 49,
+            v: "What is the priority assessment for a patient who is experiencing severe 'Diarrhea'?",
+            a: "Skin integrity around the anus.",
+            b: "Fluid and electrolyte balance (Dehydration signs).",
+            c: "Frequency of bowel sounds.",
+            d: "Type of food eaten in the last 24 hours.",
+            k: "B",
+            str: "STR: Frequency of bowel sounds (C).",
+            scfhs: "SCFHS: (B) 'Priority'. Severe diarrhea leads to rapid loss of water and electrolytes (especially potassium), making dehydration and cardiac dysrhythmias the primary risks."
+        },
+        {
+            id: 50,
+            v: "A nurse is caring for a patient who is post-operative. The patient is encouraged to use an 'Incentive Spirometer.' What is the goal of this device?",
+            a: "To measure the patient's oxygen saturation.",
+            b: "To promote deep breathing and prevent atelectasis.",
+            c: "To provide supplemental oxygen.",
+            d: "To clear secretions from the upper airway.",
+            k: "B",
+            str: "STR: Clear secretions (D).",
+            scfhs: "SCFHS: (B) 'Safe Action'. Incentive spirometry encourages voluntary deep breathing to inflate the alveoli, preventing lung collapse (atelectasis) and pneumonia."
+        },
+      {
+            id: 51,
+            v: "A nurse is preparing to administer an ear drop (otic medication) to a 2-year-old child. How should the nurse pull the pinna?",
+            a: "Up and back.",
+            b: "Down and back.",
+            c: "Straight back.",
+            d: "Up and forward.",
+            k: "B",
+            str: "STR: Up and back (A) as this is the standard for all ear exams.",
+            scfhs: "SCFHS: (B) 'Safe Action'. For children under 3 years, the pinna is pulled down and back. For adults, it is pulled up and back to straighten the ear canal."
+        },
+        {
+            id: 52,
+            v: "Which nursing action is essential to ensure the safety of a patient receiving a parenteral medication for the first time?",
+            a: "Monitor the patient for an allergic reaction for at least 30 minutes.",
+            b: "Ask the patient if they feel better immediately.",
+            c: "Administer the medication as fast as possible to see results.",
+            d: "Tell the patient there are no side effects to avoid anxiety.",
+            k: "A",
+            str: "STR: Ask if they feel better (B) to evaluate efficacy.",
+            scfhs: "SCFHS: (A) 'Safe Action'. New medications, especially parenteral ones, carry a risk of anaphylaxis. Observation for the first 30 minutes is a critical safety intervention."
+        },
+        {
+            id: 53,
+            v: "A nurse is assessing a patient's skin and notes 'Pitting Edema' that leaves a 4mm indentation that lasts for several seconds. How is this graded?",
+            a: "1+ Edema.",
+            b: "2+ Edema.",
+            c: "3+ Edema.",
+            d: "4+ Edema.",
+            k: "B",
+            str: "STR: 4+ Edema (D) because it lasts for a long time.",
+            scfhs: "SCFHS: (B) 'Assessment'. Edema grading: 1+ (2mm), 2+ (4mm), 3+ (6mm), and 4+ (8mm). A 4mm indentation corresponds to a 2+ grade."
+        },
+        {
+            id: 54,
+            v: "A patient is scheduled for a 'Mid-stream' (Clean Catch) urine specimen. What is the most important instruction the nurse should provide?",
+            a: "Collect the very first part of the urine stream.",
+            b: "Clean the urethral area, start voiding, and then catch the sample in the middle of the stream.",
+            c: "Avoid drinking water for 4 hours before the test.",
+            d: "Fill the entire specimen container to the top.",
+            k: "B",
+            str: "STR: Collect the first part (A) as it has the most bacteria for the lab.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Catching the middle of the stream (B) ensures that bacteria from the distal urethra are flushed out first, preventing contamination of the sample."
+        },
+        {
+            id: 55,
+            v: "A nurse is caring for a patient who has just had a lumbar puncture. In what position should the patient be placed to prevent a post-procedure headache?",
+            a: "High-Fowler’s position.",
+            b: "Flat supine position.",
+            c: "Semi-Fowler’s position.",
+            d: "Trendelenburg position.",
+            k: "B",
+            str: "STR: High-Fowler’s (A) to reduce pressure in the brain.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Staying flat for 4 to 12 hours after a lumbar puncture helps maintain cerebrospinal fluid (CSF) pressure and prevents 'spinal headache'."
+        },
+        {
+            id: 56,
+            v: "When measuring the blood pressure, the 'First Korotkoff Sound' represents which of the following?",
+            a: "Diastolic pressure.",
+            b: "Systolic pressure.",
+            c: "Mean arterial pressure.",
+            d: "Pulse deficit.",
+            k: "B",
+            str: "STR: Diastolic pressure (A).",
+            scfhs: "SCFHS: (B) 'Assessment'. The first clear tapping sound (Phase I) indicates the systolic pressure, while the disappearance of sound (Phase V) indicates diastolic pressure."
+        },
+        {
+            id: 57,
+            v: "A nurse is assessing the 'Turgor' of a patient's skin. What is the primary purpose of this assessment?",
+            a: "To check for infection.",
+            b: "To evaluate hydration status.",
+            c: "To determine skin temperature.",
+            d: "To check for vitamin deficiencies.",
+            k: "B",
+            str: "STR: To check for infection (A) because dry skin breaks easily.",
+            scfhs: "SCFHS: (B) 'Assessment'. Skin turgor (elasticity) is an indicator of fluid volume. 'Tenting' of the skin is a sign of dehydration."
+        },
+        {
+            id: 58,
+            v: "A nurse is preparing to administer a rectal suppository. How far into the rectum should the suppository be inserted for an adult?",
+            a: "1 inch (2.5 cm).",
+            b: "4 inches (10 cm).",
+            c: "6 inches (15 cm).",
+            d: "Just past the external sphincter.",
+            k: "B",
+            str: "STR: Just past the sphincter (D) to ensure it stays inside.",
+            scfhs: "SCFHS: (B) 'Safe Action'. The suppository must be inserted past the internal sphincter (approx. 4 inches in adults) to ensure it is not immediately expelled and can be absorbed."
+        },
+        {
+            id: 59,
+            v: "A patient is being treated with 'Antiembolic Stockings' (TED hose). What is the nurse's priority when applying these?",
+            a: "Apply them while the patient is sitting in a chair.",
+            b: "Ensure there are no wrinkles or folds in the stockings.",
+            c: "Make sure they are loose enough to fit two fingers underneath.",
+            d: "Only use them if the patient is walking frequently.",
+            k: "B",
+            str: "STR: Apply while sitting (A) to make it easier for the patient.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Wrinkles or folds (B) can cause localized skin breakdown or constrict blood flow. They should be applied before the patient gets out of bed."
+        },
+        {
+            id: 60,
+            v: "During an initial assessment, a patient reports an allergy to 'Peanuts.' What is the nurse's priority action?",
+            a: "Document it in the medical record only.",
+            b: "Apply an allergy identification band and document in the EHR/MAR.",
+            c: "Tell the kitchen staff to be careful.",
+            d: "Ask the patient if they have ever eaten a peanut before.",
+            k: "B",
+            str: "STR: Document it only (A) to save time.",
+            scfhs: "SCFHS: (B) 'NPSG'. Patient safety goals require clear, visible identification of allergies (B) to prevent accidental exposure to triggers."
+        },
+        {
+            id: 61,
+            v: "A nurse is caring for a patient who is experiencing 'Hypothermia.' Which intervention should be avoided?",
+            a: "Using warmed IV fluids.",
+            b: "Rapidly rewarming the patient with hot water bottles.",
+            c: "Applying warm blankets.",
+            d: "Increasing the room temperature.",
+            k: "B",
+            str: "STR: Using warmed IV fluids (A) as it can cause internal shock.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Rapid rewarming of the extremities (B) can cause peripheral vasodilation, leading to 'after-drop' cooling of the core and potential cardiac arrest."
+        },
+        {
+            id: 62,
+            v: "Which site is the most accurate for measuring core body temperature?",
+            a: "Axillary.",
+            b: "Rectal.",
+            c: "Tympanic.",
+            d: "Oral.",
+            k: "B",
+            str: "STR: Oral (D) as it is the most common and standardized.",
+            scfhs: "SCFHS: (B) 'Assessment'. Rectal temperature (B) is considered the most accurate clinical reflection of core body temperature."
+        },
+        {
+            id: 63,
+            v: "A nurse is using a 'Pulse Oximeter' to monitor a patient. Which factor may lead to an inaccurate (low) reading?",
+            a: "The patient is breathing 100% oxygen.",
+            b: "Hypothermia or poor peripheral perfusion.",
+            c: "The patient is talking.",
+            d: "The patient is in a semi-Fowler's position.",
+            k: "B",
+            str: "STR: Talking (C) as it changes breathing patterns.",
+            scfhs: "SCFHS: (B) 'Assessment'. Pulse oximetry relies on blood flow. If the patient has cold hands or poor circulation (B), the device cannot detect the pulse effectively."
+        },
+        {
+            id: 64,
+            v: "What is the primary reason for 'Rotating Injection Sites' for a patient receiving daily insulin?",
+            a: "To prevent the patient from becoming bored.",
+            b: "To prevent lipodystrophy (tissue damage/scarring).",
+            c: "To ensure the insulin is absorbed faster.",
+            d: "To reduce the cost of supplies.",
+            k: "B",
+            str: "STR: Absorb faster (C) to control blood sugar better.",
+            scfhs: "SCFHS: (B) 'Pharmacology'. Repeated injections in the same spot can cause lipodystrophy (B), which interferes with insulin absorption and is aesthetically unpleasing."
+        },
+        {
+            id: 65,
+            v: "A nurse is providing care for a patient with 'Aphasia.' Which communication technique is most effective?",
+            a: "Shouting so the patient can hear better.",
+            b: "Using simple 'Yes' or 'No' questions and visual aids.",
+            c: "Speaking to the family instead of the patient.",
+            d: "Talking as fast as possible to save time.",
+            k: "B",
+            str: "STR: Speaking to the family (C) because the patient can't answer.",
+            scfhs: "SCFHS: (B) 'Safe Action'. For patients with communication barriers (B), simplified language and closed-ended questions help reduce frustration and ensure understanding."
+        },
+        {
+            id: 66,
+            v: "How often should the nurse perform 'Range of Motion' (ROM) exercises for an immobile patient?",
+            a: "Once every 24 hours.",
+            b: "At least twice a day.",
+            c: "Only when the physical therapist arrives.",
+            d: "Every 15 minutes.",
+            k: "B",
+            str: "STR: Once every 24 hours (A) to prevent fatigue.",
+            scfhs: "SCFHS: (B) 'Safe Action'. ROM exercises (B) should be done at least twice a day to maintain joint flexibility and prevent contractures in immobile patients."
+        },
+        {
+            id: 67,
+            v: "A patient is prescribed a 'High-Fiber' diet. Which food choices should the nurse suggest?",
+            a: "White bread, pasta, and peeled apples.",
+            b: "Whole-grain bread, beans, and raw vegetables.",
+            c: "Grilled chicken, white rice, and gelatin.",
+            d: "Cheese, eggs, and yogurt.",
+            k: "B",
+            str: "STR: Grilled chicken (C) as it is healthy protein.",
+            scfhs: "SCFHS: (B) 'Nutrition'. Fiber is found in plant-based, unrefined foods (B). It is essential for regular bowel movements and glucose control."
+        },
+        {
+            id: 68,
+            v: "A nurse is administering a medication marked 'Sublingual.' What should the nurse instruct the patient to do?",
+            a: "Swallow the pill with a full glass of water.",
+            b: "Place the medication under the tongue and let it dissolve.",
+            c: "Chew the medication thoroughly.",
+            d: "Crush the pill and mix it with applesauce.",
+            k: "B",
+            str: "STR: Swallow with water (A) for fast digestion.",
+            scfhs: "SCFHS: (B) 'Pharmacology'. Sublingual medications (B) are absorbed through the mucous membranes under the tongue, bypassing the digestive system for rapid effect."
+        },
+        {
+            id: 69,
+            v: "When using a 'Cane' for ambulation, on which side should the patient hold the cane?",
+            a: "On the weak side.",
+            b: "On the strong side.",
+            c: "On whichever side is more comfortable.",
+            d: "In both hands.",
+            k: "B",
+            str: "STR: On the weak side (A) to support the leg that needs it.",
+            scfhs: "SCFHS: (B) 'Safety'. The cane should be held on the unaffected (strong) side (B) to provide better balance and support the weight shifted away from the weak leg."
+        },
+        {
+            id: 70,
+            v: "A nurse is preparing to suction a patient's mouth with a 'Yankauer' suction tip. This type of suctioning is used for:",
+            a: "Deep tracheal secretions.",
+            b: "Oropharyngeal (oral) secretions.",
+            c: "Lower lung secretions.",
+            d: "Nasopharyngeal secretions.",
+            k: "B",
+            str: "STR: Deep tracheal (A) to prevent pneumonia.",
+            scfhs: "SCFHS: (B) 'Safe Action'. A Yankauer (B) is a rigid tip used for clearing secretions from the mouth and throat. It is not used for deep tracheal suctioning."
+        },
+        {
+            id: 71,
+            v: "What is the first sign of a 'Pressure Ulcer' in a light-skinned patient?",
+            a: "A deep open wound.",
+            b: "Non-blanchable redness (erythema).",
+            c: "Blisters on the skin.",
+            d: "Blackened, dead tissue (eschar).",
+            k: "B",
+            str: "STR: Blisters (C) because the skin is lifting.",
+            scfhs: "SCFHS: (B) 'Assessment'. Stage 1 pressure ulcers (B) manifest as localized redness that does not turn white (blanch) when pressed."
+        },
+        {
+            id: 72,
+            v: "A nurse is evaluating a patient's 'Intake and Output' (I&O). The patient consumed 8 oz of water. How many milliliters (mL) is this?",
+            a: "120 mL.",
+            b: "240 mL.",
+            c: "300 mL.",
+            d: "500 mL.",
+            k: "B",
+            str: "STR: 300 mL (C) because 1 oz is roughly 40 mL.",
+            scfhs: "SCFHS: (B) 'Math'. 1 ounce (oz) is equal to 30 milliliters (mL). Therefore, 8 oz x 30 mL = 240 mL."
+        },
+        {
+            id: 73,
+            v: "A nurse is caring for a patient who is 'Dysphagic' (difficulty swallowing). Which intervention is appropriate during mealtime?",
+            a: "Encourage the patient to eat as fast as possible.",
+            b: "Thicken the liquids as prescribed and provide 'chin-tuck' positioning.",
+            c: "Offer a straw for all thin liquids.",
+            d: "Place the patient in a supine position.",
+            k: "B",
+            str: "STR: Offer a straw (C) to help them suck the liquid better.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Thickened liquids and the 'chin-tuck' position (B) help prevent aspiration by making the bolus easier to control and protecting the airway."
+        },
+        {
+            id: 74,
+            v: "Which vital sign change is a classic sign of 'Orthostatic Hypotension' when a patient stands up?",
+            a: "Increase in BP, decrease in HR.",
+            b: "Decrease in Systolic BP (at least 20 mmHg) and increase in HR.",
+            c: "Increase in both BP and HR.",
+            d: "No change in BP, but the patient feels dizzy.",
+            k: "B",
+            str: "STR: Increase in both (C) as the body works harder.",
+            scfhs: "SCFHS: (B) 'Assessment'. Orthostatic hypotension is defined by a significant drop in BP upon standing, often accompanied by a compensatory rise in heart rate."
+        },
+        {
+            id: 75,
+            v: "A nurse is preparing to perform a physical assessment. Which order of techniques is generally used for most body systems (excluding the abdomen)?",
+            a: "Palpation, Percussion, Auscultation, Inspection.",
+            b: "Inspection, Palpation, Percussion, Auscultation.",
+            c: "Auscultation, Inspection, Palpation, Percussion.",
+            d: "Percussion, Auscultation, Inspection, Palpation.",
+            k: "B",
+            str: "STR: Auscultation first (C) to hear the internal organs clearly.",
+            scfhs: "SCFHS: (B) 'Assessment'. The standard sequence for a physical exam is to look (inspect), feel (palpate), tap (percuss), and then listen (auscultate)."
+        },
+      {
+            id: 76,
+            v: "A nurse is preparing to irrigate a deep wound. Which personal protective equipment (PPE) is most important to prevent exposure to splashes?",
+            a: "Gloves and gown only.",
+            b: "Gown, gloves, and a mask with a face shield.",
+            c: "N95 respirator and sterile gloves.",
+            d: "Shoe covers and a surgical cap.",
+            k: "B",
+            str: "STR: N95 respirator (C) to prevent breathing in wound bacteria.",
+            scfhs: "SCFHS: (B) 'Infection Control'. Wound irrigation carries a high risk of splashing. Standard precautions require protecting the mucous membranes of the eyes, nose, and mouth (B) in addition to body surface protection."
+        },
+        {
+            id: 77,
+            v: "A patient with a history of seizures is admitted to the unit. Which safety intervention should the nurse implement immediately?",
+            a: "Keep a padded tongue blade at the bedside.",
+            b: "Ensure oxygen and suction equipment are functional at the bedside.",
+            c: "Place the bed in the highest position for easy access.",
+            d: "Restrain the patient's arms to prevent injury during a seizure.",
+            k: "B",
+            str: "STR: Padded tongue blade (A) to prevent the patient from biting their tongue.",
+            scfhs: "SCFHS: (B) 'Safety'. Seizure precautions include having suction and oxygen ready (B). Padded tongue blades (A) and restraints (D) are contraindicated as they can cause injury."
+        },
+        {
+            id: 78,
+            v: "A nurse is caring for a patient who is 'Visually Impaired.' How should the nurse describe the location of food on the patient's meal tray?",
+            a: "By using the patient's hand to touch the food.",
+            b: "By using the 'Clock Method' (e.g., 'Meat is at 6 o'clock').",
+            c: "By describing the colors of the food.",
+            d: "By moving the tray closer to the patient's face.",
+            k: "B",
+            str: "STR: Use the patient's hand (A) so they can feel the temperature.",
+            scfhs: "SCFHS: (B) 'Safe Action'. The clock method (B) is a standardized way to help visually impaired patients maintain independence and orient themselves to their environment."
+        },
+        {
+            id: 79,
+            v: "Which finding during a skin assessment indicates 'Dehiscence' of a surgical wound?",
+            a: "The wound edges are well-approximated with sutures.",
+            b: "The partial or total separation of the wound layers.",
+            c: "The protrusion of internal organs through the wound.",
+            d: "Small amounts of clear fluid leaking from the suture line.",
+            k: "B",
+            str: "STR: Protrusion of organs (C) because the wound has opened.",
+            scfhs: "SCFHS: (B) 'Assessment'. Dehiscence (B) is the opening of the wound edges. Evisceration (C) is the more severe stage where organs protrude, which is a surgical emergency."
+        },
+        {
+            id: 80,
+            v: "A nurse is preparing to administer a 'Unit-Dose' medication. When should the nurse open the individual medication wrapper?",
+            a: "In the medication room while preparing the tray.",
+            b: "At the patient's bedside just before administration.",
+            c: "When the doctor gives the verbal order.",
+            d: "One hour before the scheduled time.",
+            k: "B",
+            str: "STR: In the medication room (A) to save time at the bedside.",
+            scfhs: "SCFHS: (B) 'NPSG'. Opening medications at the bedside (B) ensures the 'Right Patient' and 'Right Medication' are verified one last time and prevents contamination or loss."
+        },
+        {
+            id: 81,
+            v: "A nurse is caring for a patient who is a Muslim and is nearing the end of life. Which cultural practice is often significant?",
+            a: "Cremation of the body immediately after death.",
+            b: "Positioning the patient's bed to face Mecca (Qibla).",
+            c: "Providing a priest for the last rites.",
+            d: "Refusing all pain medications.",
+            k: "B",
+            str: "STR: Refusing pain medications (D) to stay conscious.",
+            scfhs: "SCFHS: (B) 'Cultural'. In Islamic culture, spiritual needs include facing Mecca and specific burial rituals handled by the family. Sensitivity to these needs (B) is part of holistic nursing care."
+        },
+        {
+            id: 82,
+            v: "What is the primary purpose of 'Negative Pressure Wound Therapy' (Wound VAC)?",
+            a: "To keep the wound completely dry.",
+            b: "To promote granulation tissue formation and remove excess fluid.",
+            c: "To prevent the patient from touching the wound.",
+            d: "To deliver high doses of IV antibiotics locally.",
+            k: "B",
+            str: "STR: Keep the wound dry (A) to prevent bacteria growth.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Negative pressure (B) stimulates blood flow, removes exudate, and pulls wound edges together to accelerate healing."
+        },
+        {
+            id: 83,
+            v: "A nurse is assessing a patient with 'Fluid Volume Deficit.' What is the expected change in the patient's heart rate and blood pressure?",
+            a: "Decreased heart rate and increased blood pressure.",
+            b: "Increased heart rate (tachycardia) and decreased blood pressure (hypotension).",
+            c: "Decreased heart rate and decreased blood pressure.",
+            d: "No change in heart rate or blood pressure.",
+            k: "B",
+            str: "STR: Decreased both (C) because there is less fluid in the body.",
+            scfhs: "SCFHS: (B) 'Physiology'. In dehydration, the heart rate increases (B) to compensate for the low circulating blood volume (hypotension)."
+        },
+        {
+            id: 84,
+            v: "A nurse is caring for a patient who has a hearing aid. What is the best way to communicate with this patient?",
+            a: "Shout loudly directly into the hearing aid.",
+            b: "Speak slowly and clearly while facing the patient directly.",
+            c: "Write everything down on a piece of paper.",
+            d: "Turn off the hearing aid to avoid feedback noise.",
+            k: "B",
+            str: "STR: Shout loudly (A) to be heard over the background noise.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Shouting (A) distorts sound. Facing the patient (B) allows for lip-reading and better sound reception from the hearing aid."
+        },
+        {
+            id: 85,
+            v: "A nurse is preparing a patient for an 'MRI' scan. Which safety question is the most critical to ask?",
+            a: "When was the last time you ate?",
+            b: "Do you have any metal implants, pacemakers, or piercings?",
+            c: "Are you allergic to shellfish or iodine?",
+            d: "Are you afraid of small spaces?",
+            k: "B",
+            str: "STR: Allergic to shellfish (C) because of the contrast dye.",
+            scfhs: "SCFHS: (B) 'Safety'. MRI uses powerful magnets. Any metal (B) can be pulled toward the magnet or cause tissue burns. Shellfish/Iodine (C) is for CT scans with contrast."
+        },
+        {
+            id: 86,
+            v: "A nurse is assessing a patient's 'Mental Status' using the Glasgow Coma Scale (GCS). What are the three categories assessed?",
+            a: "Memory, Math, and Logic.",
+            b: "Eye opening, Verbal response, and Motor response.",
+            c: "Pulse, Respiration, and Blood Pressure.",
+            d: "Pupil size, Orientation, and Reflexes.",
+            k: "B",
+            str: "STR: Pupil size and orientation (D) as they show brain function.",
+            scfhs: "SCFHS: (B) 'Assessment'. The GCS (B) is a standardized tool for assessing level of consciousness (scores 3 to 15) based on eye, verbal, and motor responses."
+        },
+        {
+            id: 87,
+            v: "A patient is prescribed 'Incentive Spirometry' 10 times every hour. The patient asks, 'Why do I have to do this?' The nurse's best response is:",
+            a: "It helps you cough up phlegm more easily.",
+            b: "It helps expand your lungs and prevent pneumonia after surgery.",
+            c: "It is a hospital requirement for all patients.",
+            d: "It helps you relax and sleep better.",
+            k: "B",
+            str: "STR: Cough up phlegm (A) so you don't choke.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Incentive spirometry (B) prevents atelectasis (collapsed alveoli) by encouraging sustained maximal inspiration."
+        },
+        {
+            id: 88,
+            v: "A nurse is caring for a patient with a 'Jackson-Pratt' (JP) drain. How should the nurse maintain the suction of this device?",
+            a: "Keep the bulb inflated at all times.",
+            b: "Compress the bulb after emptying it to create negative pressure.",
+            c: "Connect the drain to the wall suction unit.",
+            d: "Hang the drain above the level of the wound.",
+            k: "B",
+            str: "STR: Keep the bulb inflated (A) so it can hold more fluid.",
+            scfhs: "SCFHS: (B) 'Safe Action'. The JP drain (B) is a self-suctioning system; compressing the bulb creates the vacuum needed to pull fluid from the wound."
+        },
+        {
+            id: 89,
+            v: "When taking a 'Tympanic' temperature in an adult, the nurse should pull the pinna:",
+            a: "Down and back.",
+            b: "Up and back.",
+            c: "Straight forward.",
+            d: "Down and forward.",
+            k: "B",
+            str: "STR: Down and back (A) as it opens the canal more.",
+            scfhs: "SCFHS: (B) 'Assessment'. For adults, pulling the ear up and back (B) straightens the ear canal, allowing the infrared probe to accurately sense the eardrum's heat."
+        },
+        {
+            id: 90,
+            v: "Which electrolyte is most affected by the use of 'Loop Diuretics' (e.g., Furosemide)?",
+            a: "Sodium.",
+            b: "Potassium.",
+            c: "Calcium.",
+            d: "Magnesium.",
+            k: "B",
+            str: "STR: Sodium (A) as it is a salt-wasting drug.",
+            scfhs: "SCFHS: (B) 'Pharmacology'. Loop diuretics are potassium-wasting; monitoring for hypokalemia (B) is a priority nursing responsibility."
+        },
+        {
+            id: 91,
+            v: "A nurse is performing 'Tracheostomy Care.' Which part of the procedure requires sterile technique?",
+            a: "Cleaning the skin around the stoma.",
+            b: "Cleaning and replacing the inner cannula.",
+            c: "Replacing the tracheostomy ties.",
+            d: "Wiping the outer faceplate with a damp cloth.",
+            k: "B",
+            str: "STR: Cleaning the skin (A) as the wound is open.",
+            scfhs: "SCFHS: (B) 'Safe Action'. The inner cannula (B) leads directly into the lower airway; therefore, it must be handled with sterile technique to prevent infection."
+        },
+        {
+            id: 92,
+            v: "A nurse is documenting a 'Pressure Ulcer' that has full-thickness skin loss and visible subcutaneous fat, but no muscle or bone is exposed. This is graded as:",
+            a: "Stage 2.",
+            b: "Stage 3.",
+            c: "Stage 4.",
+            d: "Unstageable.",
+            k: "B",
+            str: "STR: Stage 2 (A) because it is deep.",
+            scfhs: "SCFHS: (B) 'Assessment'. Stage 3 (B) involves the subcutaneous layer. Stage 2 (A) is partial thickness, and Stage 4 (C) involves muscle, tendon, or bone."
+        },
+        {
+            id: 93,
+            v: "What is the primary purpose of the 'Incident Report' (Occurrence Report)?",
+            a: "To punish the nurse who made an error.",
+            b: "To identify system problems and prevent future occurrences.",
+            c: "To provide a legal document for the patient's lawyer.",
+            d: "To document the event in the patient's permanent medical record.",
+            k: "B",
+            str: "STR: Document in the patient's record (D) as part of the legal history.",
+            scfhs: "SCFHS: (B) 'Management'. Incident reports (B) are internal quality improvement tools. They are NOT documented in the patient's chart to prevent them from being discoverable in a lawsuit."
+        },
+        {
+            id: 94,
+            v: "A nurse is preparing to give a 'Tube Feeding.' What is the priority nursing action before starting the pump?",
+            a: "Check the expiration date of the formula.",
+            b: "Check the residual volume and verify the tube placement.",
+            c: "Warm the formula in the microwave.",
+            d: "Flush the tube with 100 mL of juice.",
+            k: "B",
+            str: "STR: Warm the formula (C) to prevent stomach cramps.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Verifying placement and checking residual (B) are essential to prevent aspiration and ensure the patient is tolerating the feeding."
+        },
+        {
+            id: 95,
+            v: "A nurse is assessing a patient's 'Capillary Refill Time.' What is considered a normal finding?",
+            a: "Refill in 5 seconds.",
+            b: "Refill in less than 3 seconds.",
+            c: "Refill in 10 seconds.",
+            d: "No refill noted.",
+            k: "B",
+            str: "STR: Refill in 5 seconds (A) as it shows steady blood flow.",
+            scfhs: "SCFHS: (B) 'Assessment'. Normal capillary refill is < 3 seconds (B). Prolonged refill indicates poor peripheral perfusion or dehydration."
+        },
+        {
+            id: 96,
+            v: "Which position is best for a patient who is experiencing 'Hypovolemic Shock'?",
+            a: "High-Fowler's.",
+            b: "Modified Trendelenburg (legs elevated 20 degrees).",
+            c: "Prone.",
+            d: "Left Sims'.",
+            k: "B",
+            str: "STR: High-Fowler's (A) to help the patient breathe better.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Elevating the legs (B) promotes venous return to the heart and increases cardiac output during shock."
+        },
+        {
+            id: 97,
+            v: "A nurse is assisting a patient with 'Crutch Walking.' The patient is told to use the 'Three-Point Gait.' How is this performed?",
+            a: "Move one crutch, then the opposite foot.",
+            b: "Move both crutches and the affected leg forward together, then the unaffected leg.",
+            c: "Move both crutches forward, then swing both legs past the crutches.",
+            d: "Move the right crutch and right leg together.",
+            k: "B",
+            str: "STR: Swing both legs (C) as it is the fastest way to move.",
+            scfhs: "SCFHS: (B) 'Safety'. The 3-point gait (B) is used when one leg is non-weight bearing. Gait (C) is the 'Swing-Through' gait."
+        },
+        {
+            id: 98,
+            v: "A patient has a Prescription for '2 grams of Sodium' per day. Which food should the nurse tell the patient to avoid?",
+            a: "Fresh fruits and vegetables.",
+            b: "Canned soups and processed meats.",
+            c: "Brown rice and beans.",
+            d: "Grilled chicken and steamed broccoli.",
+            k: "B",
+            str: "STR: Fresh fruits (A) as they have natural sugars.",
+            scfhs: "SCFHS: (B) 'Nutrition'. Canned and processed foods (B) are extremely high in sodium (preservatives) and must be restricted in heart or kidney disease."
+        },
+        {
+            id: 99,
+            v: "What is the priority nursing action if a nurse finds a patient's 'Surgical Dressing' is saturated with bright red blood?",
+            a: "Remove the dressing to see the wound.",
+            b: "Reinforce the dressing with additional pads and notify the surgeon.",
+            c: "Tell the patient it is normal after surgery.",
+            d: "Wait 2 hours to see if the bleeding stops.",
+            k: "B",
+            str: "STR: Remove the dressing (A) to find the source of bleeding.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Nurses should not remove the initial surgical dressing. Reinforcement (B) and immediate notification are required for suspected hemorrhage."
+        },
+        {
+            id: 100,
+            v: "A nurse is assessing a patient's 'Peripheral IV' site and notes it is red, warm, and has a red streak going up the arm. This is:",
+            a: "Infiltration.",
+            b: "Phlebitis.",
+            c: "Extravasation.",
+            d: "Normal IV response.",
+            k: "B",
+            str: "STR: Infiltration (A) as the fluid is leaking.",
+            scfhs: "SCFHS: (B) 'Assessment'. Phlebitis (B) is inflammation of the vein characterized by heat, redness, and a red streak. Infiltration (A) is characterized by coolness and swelling."
+        },
+      {
+            id: 101,
+            v: "A nurse is assessing a patient with a suspected 'Hypocalcemia.' Which physical sign should the nurse look for?",
+            a: "Negative Chvostek's sign.",
+            b: "Positive Trousseau's sign (carpal spasm with BP cuff inflation).",
+            c: "Hyperglycemia.",
+            d: "Increased deep tendon reflexes.",
+            k: "B",
+            str: "STR: Negative Chvostek's sign (A) because it shows normal nerve function.",
+            scfhs: "SCFHS: (B) 'Assessment'. Trousseau's sign and Chvostek's sign are classic indicators of neuromuscular irritability caused by low serum calcium.",
+        },
+        {
+            id: 102,
+            v: "When a nurse is collecting a 'Mid-stream' urine specimen from a female patient, what is the correct cleaning technique?",
+            a: "Clean from back to front with one swipe.",
+            b: "Clean the labia minora and meatus from front to back using separate swabs.",
+            c: "Use the same swab to clean the entire perineal area.",
+            d: "No cleaning is required if the patient showered that morning.",
+            k: "B",
+            str: "STR: Clean from back to front (A) to ensure all areas are covered.",
+            scfhs: "SCFHS: (B) 'Infection Control'. Cleaning from front to back (B) prevents the migration of fecal flora toward the urinary meatus, reducing specimen contamination.",
+        },
+        {
+            id: 103,
+            v: "A nurse is documenting in a patient's electronic health record. Which entry is the most 'Objective'?",
+            a: "The patient seems very angry today.",
+            b: "The patient shouted 'Get out!' and threw a pillow at the wall.",
+            c: "The patient is being uncooperative with the physical therapist.",
+            d: "The patient is depressed because they didn't eat breakfast.",
+            k: "B",
+            str: "STR: The patient seems very angry (A) as it describes their mood.",
+            scfhs: "SCFHS: (B) 'Management'. Objective documentation (B) describes observable, measurable behavior rather than the nurse's interpretation of feelings (A, C, D).",
+        },
+        {
+            id: 104,
+            v: "A patient is receiving 'Total Parenteral Nutrition' (TPN). Which laboratory value is the priority for the nurse to monitor?",
+            a: "Hemoglobin.",
+            b: "Blood Glucose.",
+            c: "Serum Sodium.",
+            d: "White Blood Cell count.",
+            k: "B",
+            str: "STR: Hemoglobin (A) to check for anemia during feeding.",
+            scfhs: "SCFHS: (B) 'Safe Action'. TPN contains high concentrations of dextrose. Monitoring blood glucose (B) is essential to prevent hyperglycemia or hypoglycemia.",
+        },
+        {
+            id: 105,
+            v: "While a nurse is administering a large-volume enema, the patient complains of severe abdominal cramping. What is the nurse's first action?",
+            a: "Stop the procedure and call the doctor.",
+            b: "Lower the enema container to slow the rate of flow.",
+            c: "Tell the patient to hold their breath.",
+            d: "Increase the height of the bag to finish faster.",
+            k: "B",
+            str: "STR: Stop the procedure (A) immediately.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Lowering the bag (B) reduces the pressure and flow rate, which usually alleviates cramping without having to discontinue the procedure.",
+        },
+        {
+            id: 106,
+            v: "A nurse is caring for a patient with a 'Chest Tube.' The nurse notes constant bubbling in the 'Water Seal' chamber. What does this indicate?",
+            a: "The system is functioning normally.",
+            b: "There is an air leak in the system or the patient's lung.",
+            c: "The suction is turned up too high.",
+            d: "The patient is about to cough.",
+            k: "B",
+            str: "STR: The system is functioning normally (A).",
+            scfhs: "SCFHS: (B) 'Assessment'. Intermittent bubbling is normal (with coughing/exhaling), but constant bubbling (B) indicates a leak that must be addressed.",
+        },
+        {
+            id: 107,
+            v: "Which principle of 'Body Mechanics' should the nurse follow when lifting a heavy object?",
+            a: "Keep the back straight and bend at the knees.",
+            b: "Bend at the waist to use the strength of the back.",
+            c: "Keep the feet close together.",
+            d: "Lift the object as far away from the body as possible.",
+            k: "A",
+            str: "STR: Bend at the waist (B) to get a better grip.",
+            scfhs: "SCFHS: (A) 'Safety'. Bending at the knees (A) uses the strong gluteal and leg muscles rather than the smaller muscles of the lower back.",
+        },
+        {
+            id: 108,
+            v: "A nurse is assessing a patient with a potential 'Deep Vein Thrombosis' (DVT). Which finding in the lower extremity is expected?",
+            a: "Coolness and pallor.",
+            b: "Unilateral swelling, warmth, and redness.",
+            c: "Absence of a dorsalis pedis pulse.",
+            d: "Bilateral pitting edema.",
+            k: "B",
+            str: "STR: Coolness and pallor (A) because the blood is blocked.",
+            scfhs: "SCFHS: (B) 'Assessment'. DVT (B) involves venous congestion, leading to warmth and swelling. Coolness/pallor (A) is associated with arterial insufficiency.",
+        },
+        {
+            id: 109,
+            v: "A patient is prescribed 'Contact Precautions' for MRSA. Which action is required when the nurse leaves the room?",
+            a: "Remove the mask and then the gloves.",
+            b: "Remove gloves and gown before leaving the room and perform hand hygiene.",
+            c: "Keep the gown on until reaching the nurse's station.",
+            d: "Only wash hands if the gloves were torn.",
+            k: "B",
+            str: "STR: Keep the gown on (C) to prevent carrying bacteria on the uniform.",
+            scfhs: "SCFHS: (B) 'Infection Control'. PPE must be removed at the doorway (B) to prevent the spread of pathogens to the rest of the unit environment.",
+        },
+        {
+            id: 110,
+            v: "A nurse is providing discharge teaching about 'Oxygen Safety' at home. Which instruction is the most important?",
+            a: "Wear synthetic fabrics like nylon while using oxygen.",
+            b: "Keep oxygen tanks at least 5 to 10 feet away from open flames or heat sources.",
+            c: "Use petroleum jelly (Vaseline) for dry nostrils.",
+            d: "Keep the windows closed at all times.",
+            k: "B",
+            str: "STR: Use petroleum jelly (C) to soothe the skin.",
+            scfhs: "SCFHS: (B) 'Safety'. Oxygen supports combustion. Open flames (B) pose a massive fire risk. Petroleum products (C) are flammable and should not be used with oxygen.",
+        },
+        {
+            id: 111,
+            v: "A patient's 'WBC Count' is 2,000/mm³. Which nursing intervention is the priority?",
+            a: "Initiate 'Neutropenic Precautions' (Protective Isolation).",
+            b: "Administer an aspirin for fever.",
+            c: "Encourage the patient to visit with many friends to boost morale.",
+            d: "Place fresh flowers in the patient's room.",
+            k: "A",
+            str: "STR: Place fresh flowers (D) to cheer the patient up.",
+            scfhs: "SCFHS: (A) 'Safe Action'. A WBC count < 4,000 is leukopenia. Neutropenic precautions (A) protect the immunocompromised patient from external pathogens.",
+        },
+        {
+            id: 112,
+            v: "What is the correct location to assess the 'Dorsalis Pedis' pulse?",
+            a: "Behind the medial malleolus of the ankle.",
+            b: "On the top (dorsum) of the foot, between the first and second metatarsal bones.",
+            c: "In the popliteal fossa behind the knee.",
+            d: "On the lateral side of the wrist.",
+            k: "B",
+            str: "STR: Behind the ankle (A) near the bone.",
+            scfhs: "SCFHS: (B) 'Assessment'. The dorsalis pedis (B) is located on the top of the foot. Behind the ankle (A) is the posterior tibial pulse.",
+        },
+        {
+            id: 113,
+            v: "A nurse is caring for a patient who is 'Confused' and trying to pull out their IV line. What is the least restrictive intervention to try first?",
+            a: "Apply bilateral wrist restraints.",
+            b: "Provide a 'distraction' like a folding towel or a soft toy.",
+            c: "Administer a sedative medication.",
+            d: "Tie the patient's hands to the side rails.",
+            k: "B",
+            str: "STR: Administer a sedative (C) to keep them calm.",
+            scfhs: "SCFHS: (B) 'Safety'. Always use the least restrictive measure first. Distraction or one-on-one observation (B) is preferred over physical or chemical restraints.",
+        },
+        {
+            id: 114,
+            v: "During a 'Bed Bath,' in what direction should the nurse wash the patient's extremities?",
+            a: "From proximal to distal (top to bottom).",
+            b: "From distal to proximal (bottom to top).",
+            c: "In a circular motion.",
+            d: "It does not matter which direction is used.",
+            k: "B",
+            str: "STR: From proximal to distal (A) to move dirt away from the heart.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Washing from distal to proximal (B) promotes venous return to the heart and improves circulation.",
+        },
+        {
+            id: 115,
+            v: "A nurse is performing 'Tracheal Suctioning.' What should the nurse do for the patient before inserting the catheter?",
+            a: "Administer a dose of pain medication.",
+            b: "Hyper-oxygenate the patient with 100% oxygen.",
+            c: "Ask the patient to hold their breath.",
+            d: "Apply suction while inserting the tube.",
+            k: "B",
+            str: "STR: Apply suction while inserting (D) to clear the way.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Suctioning removes oxygen as well as secretions. Hyper-oxygenation (B) prevents hypoxia during the procedure. Never apply suction during insertion.",
+        },
+        {
+            id: 116,
+            v: "Which assessment finding is a sign of 'Late' hypoxia?",
+            a: "Restlessness and anxiety.",
+            b: "Cyanosis (bluish skin discoloration).",
+            c: "Tachycardia (fast heart rate).",
+            d: "Increased respiratory rate.",
+            k: "B",
+            str: "STR: Restlessness (A) because the brain needs oxygen.",
+            scfhs: "SCFHS: (B) 'Assessment'. Restlessness (A) is an early sign. Cyanosis (B) is a late and severe sign of oxygen deprivation.",
+        },
+        {
+            id: 117,
+            v: "A nurse is preparing to administer a medication via an 'NG Tube.' What should the nurse do after the medication is given?",
+            a: "Clamp the tube and leave it closed for 2 hours.",
+            b: "Flush the tube with 30-60 mL of water.",
+            c: "Immediately start the continuous feeding pump.",
+            d: "Lie the patient flat in bed.",
+            k: "B",
+            str: "STR: Clamp the tube (A) so the medicine doesn't come out.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Flushing (B) ensures the entire dose reaches the stomach and prevents the tube from becoming clogged by medication residue.",
+        },
+        {
+            id: 118,
+            v: "A patient has a large 'Evisceration' of an abdominal wound. What is the nurse's immediate priority?",
+            a: "Push the organs back into the abdomen.",
+            b: "Cover the protruding organs with sterile gauze soaked in sterile normal saline.",
+            c: "Leave the wound open to the air to dry.",
+            d: "Apply a tight abdominal binder.",
+            k: "B",
+            str: "STR: Push the organs back (A) so they don't get infected.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Evisceration is a surgical emergency. The nurse must keep the organs moist (B) and never attempt to re-insert them (A).",
+        },
+        {
+            id: 119,
+            v: "A nurse is measuring the 'Inspiratory Capacity' using an incentive spirometer. The patient should be instructed to:",
+            a: "Blow hard into the mouthpiece.",
+            b: "Inhale slowly and deeply through the mouthpiece.",
+            c: "Cough while the device is in the mouth.",
+            d: "Hold their breath for 30 seconds before use.",
+            k: "B",
+            str: "STR: Blow hard (A) to move the piston up.",
+            scfhs: "SCFHS: (B) 'Safe Action'. Incentive spirometry (B) is an inhalation exercise. Blowing into it (A) is a common patient error and does not provide clinical benefit.",
+        },
+        {
+            id: 120,
+            v: "A nurse is changing a 'Central Venous Catheter' (CVC) dressing. What should the nurse ask the patient to do when the catheter is open to air to prevent an air embolism?",
+            a: "Inhale deeply.",
+            b: "Perform the Valsalva maneuver (bear down).",
+            c: "Cough repeatedly.",
+            d: "Turn their head toward the site.",
+            k: "B",
+            str: "STR: Inhale deeply (A) to get more air into the lungs.",
+            scfhs: "SCFHS: (B) 'Safe Action'. The Valsalva maneuver (B) increases intrathoracic pressure, which prevents air from being sucked into the central circulation through the catheter.",
+        }
+  
+ // TERUSKAN SAMPAI 100 DENGAN FORMAT YANG SAMA
+   ];
+
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let timerInterval;
+    let secondsElapsed = 0;
+    let selectedOption = null;
+
+    function startExam() {
+        const nameInput = document.getElementById('candidate-name').value;
+        if (!nameInput) return alert("Please enter your name");
+        
+        document.getElementById('display-name').innerText = "Nurse: " + nameInput;
+        document.getElementById('welcome-screen').classList.remove('active');
+        document.getElementById('exam-screen').classList.add('active');
+        
+        startTimer();
+        loadQuestion();
+    }
+
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            secondsElapsed++;
+            let mins = Math.floor(secondsElapsed / 60);
+            let secs = secondsElapsed % 60;
+            document.getElementById('timer-text').innerText = 
+                `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }, 1000);
+    }
+
+    function loadQuestion() {
+        const q = rawQuestions[currentQuestionIndex];
+        selectedOption = null;
+        
+        document.getElementById('progress-text').innerText = `Q ${currentQuestionIndex + 1}/${rawQuestions.length}`;
+        document.getElementById('vignette').innerText = q.v;
+        document.getElementById('rationale-area').style.display = 'none';
+        document.getElementById('next-btn').disabled = true;
+        document.getElementById('rat-btn').disabled = true;
+
+        const optionsDiv = document.getElementById('options');
+        optionsDiv.innerHTML = '';
+
+        const letters = ['A', 'B', 'C', 'D'];
+        const choiceTexts = [q.a, q.b, q.c, q.d];
+
+        choiceTexts.forEach((text, index) => {
+            const button = document.createElement('button');
+            button.className = 'opt';
+            button.innerText = `${letters[index]}. ${text}`;
+            button.onclick = () => selectChoice(button, letters[index]);
+            optionsDiv.appendChild(button);
+        });
+    }
+
+    function selectChoice(element, letter) {
+        const allOpts = document.querySelectorAll('.opt');
+        allOpts.forEach(opt => opt.classList.remove('selected'));
+        element.classList.add('selected');
+        
+        selectedOption = letter;
+        document.getElementById('next-btn').disabled = false;
+        document.getElementById('rat-btn').disabled = false;
+    }
+
+    function showRationale() {
+        const q = rawQuestions[currentQuestionIndex];
+        const area = document.getElementById('rationale-area');
+        
+        area.innerHTML = `
+            <p><strong>Correct Answer: ${q.k}</strong></p>
+            <p><strong>Strategy:</strong> ${q.str}</p>
+            <p><strong>Rationale:</strong> ${q.scfhs}</p>
+        `;
+        area.style.display = 'block';
+    }
+
+    function nextQuestion() {
+        if (selectedOption === rawQuestions[currentQuestionIndex].k) {
+            score++;
+        }
+
+        currentQuestionIndex++;
+
+        if (currentQuestionIndex < rawQuestions.length) {
+            loadQuestion();
+        } else {
+            finishExam();
+        }
+    }
+
+    function finishExam() {
+        clearInterval(timerInterval);
+        document.getElementById('exam-screen').classList.remove('active');
+        document.getElementById('result-screen').classList.add('active');
+        
+        const percent = Math.round((score / rawQuestions.length) * 100);
+        document.getElementById('score-display').innerText = percent + "%";
+        
+        const feedback = percent >= 70 ? "Excellent! You are ready for the SCFHS Exam." : "Keep practicing. Focus on Safety Protocols.";
+        document.getElementById('feedback-text').innerText = feedback;
+    }
+</script>
+</body>
+</html>
